@@ -1,0 +1,131 @@
+robusta:
+  playbookRepos:
+    my_extra_playbooks:
+      url: "git@ssh.github.com"
+      key: "{{env.GITHUB_SSH_KEY}}"
+      # branch: "upgrade"
+
+  # Filled from ArgoCD/ApplicationSets
+  clusterName: ""
+
+  global:
+    clusterDomain: "cluster.local"
+
+  automountServiceAccountToken: true  
+
+  globalConfig:
+    signing_key: "{{ env.SIGNING_KEY }}"
+    account_id: "{{ env.ACCOUNT_ID }}"
+    alertmanager_url: "http://alertmanagers.monitoring.svc.cluster.local:9093"
+    prometheus_url: "http://prometheus-k8s.monitoring.svc.cluster.local:9090"
+
+  disableCloudRouting: true
+  enablePrometheusStack: false
+  enabledManagedConfiguration: false
+  enableServiceMonitors: false
+  monitorHelmReleases: false
+  scaleAlertsProcessing: false
+
+  builtinPlaybooks: []
+  platformPlaybooks: []
+
+  kubewatch:
+    imageName: kubewatch:v2.9.0
+    imagePullSecrets:
+      - name: docker-live
+    resources:
+      requests:
+        cpu: 50m
+        memory: 1500Mi
+      limits:
+        cpu: ~
+        memory: 1500Mi  
+    config:
+      namespace: ""
+      resource:
+        deployment: true
+        replicationcontroller: false # 0.10.12 disabled because not supported on the runner
+        replicaset: false
+        daemonset: false
+        statefulset: true
+        services: false
+        pod: true
+        job: true
+        node: false
+        hpa: false
+        clusterrole: false
+        clusterrolebinding: false
+        serviceaccount: false
+        persistentvolume: false
+        namespace: false
+        configmap: false # 0.9.17
+        secret: false # disabled for security reasons
+        event: true # updated on kubewatch 2.5
+        coreevent: false # added on kubewatch 2.5
+        ingress: false # full support on kubewatch 2.4 (earlier versions have ingress bugs)
+    # labels:
+    #   Product: DevOps
+    #   ProductComponents: robusta
+    nodeSelector:
+      kubernetes.io/os: linux
+    serviceAccount:
+      # Additional annotations for the ServiceAccount.
+      annotations: {}
+
+  runner:
+    imageName: robusta-runner:0.20.0
+    imagePullSecrets:
+      - name: docker-live
+    log_level: INFO
+    resources:
+      requests:
+        cpu: 1
+        memory: 1024Mi
+      limits:
+        cpu: ~
+        memory: 1024Mi
+    sendAdditionalTelemetry: false
+    extraVolumes:
+      - name: secrets-store-inline
+        csi:
+          driver: secrets-store.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: "robusta-secrets"
+    extraVolumeMounts:
+      - name: secrets-store-inline
+        mountPath: "/mnt/secrets-store"
+        readOnly: true
+    labels:
+      Product: DevOps
+      ProductComponents: robusta
+    additional_env_vars:
+      - name: SIGNING_KEY
+        valueFrom:
+          secretKeyRef:
+            name: robusta-secrets
+            key: signing-key
+      - name: ACCOUNT_ID
+        valueFrom:
+          secretKeyRef:
+            name: robusta-secrets
+            key: account-id
+      - name: SLACK_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: robusta-secrets
+            key: slack-api-key
+      - name: GITHUB_SSH_KEY
+        valueFrom:
+          secretKeyRef:
+            name: robusta-ssh-key
+            key: id_rsa
+      - name: GIT_REPOS_VERIFIED_HOSTS
+        value: "ssh.dev.azure.com"
+    nodeSelector:
+      kubernetes.io/os: linux
+    annotations:
+      co.elastic.logs/enabled: "true"
+  runnerServiceAccount:
+    annotations:
+      k8s: main

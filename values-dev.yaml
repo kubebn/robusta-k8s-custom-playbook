@@ -1,0 +1,132 @@
+robusta:
+  sinksConfig:
+    - slack_sink:
+        name: open
+        slack_channel: robusta-dev-open
+        api_key: "{{ env.SLACK_API_KEY }}"
+        scope:
+          include:
+            - namespace: open
+        # stop sending notifications after a match
+        stop: true
+    - slack_sink:
+        name: walls
+        slack_channel: robusta-dev-walls
+        api_key: "{{ env.SLACK_API_KEY }}"
+        scope:
+          include:
+            - namespace: walls
+        stop: true
+    - slack_sink:
+        name: time
+        slack_channel: robusta-dev-time
+        api_key: "{{ env.SLACK_API_KEY }}"
+        scope:
+          include:
+            - namespace: time
+        stop: true
+    - slack_sink:
+        name: techfoundation
+        slack_channel: robusta-dev-techfoundation
+        api_key: "{{ env.SLACK_API_KEY }}"
+        scope:
+          include:
+            - namespace: techfoundation
+        stop: true
+    - slack_sink:
+        name: opis
+        slack_channel: robusta-dev-opis
+        api_key: "{{ env.SLACK_API_KEY }}"
+        scope:
+          include:
+            - namespace: opis
+        stop: true
+    - slack_sink:
+        name: reporting
+        slack_channel: robusta-dev-reporting
+        api_key: "{{ env.SLACK_API_KEY }}"
+        scope:
+          include:
+            - namespace: reporting
+        stop: true
+    - slack_sink:
+        name: robusta-test
+        slack_channel: robusta-dev-test
+        api_key: "{{ env.SLACK_API_KEY }}"
+        scope:
+          exclude:
+            - namespace: [open, walls, time, techfoundation, opis, reporting]
+
+  customPlaybooks:
+    - name: "KubeNodeNotReady"
+      triggers:
+      - on_prometheus_alert:
+          alert_name: "Robusta:HighCPUByDPCWindowsNode"
+      actions:
+        - node_running_pods_enricher: {}
+        - node_cpu_enricher: {}
+        - node_status_enricher: {}
+        - drain: {}
+      sinks:
+        - "robusta-test"
+    - name: "KubeNodeNotReadyArgosWF"
+      triggers:
+      - on_prometheus_alert:
+          alert_name: "Robusta:HighCPUByDPCWindowsNodeArgoWf"
+      actions:
+        - node_running_pods_enricher: {}
+        - node_cpu_enricher: {}
+        - node_status_enricher: {}
+        - cordon: {}
+      sinks:
+        - "robusta-test"
+    - name: "CustomImagePullBackOff"
+      triggers:
+        - on_image_pull_backoff:
+            fire_delay: 3600 # 1h
+            rate_limit: 3600 # 1h
+            namespace_prefix: "open"
+        - on_image_pull_backoff:
+            fire_delay: 3600 # 1h
+            rate_limit: 3600 # 1h
+            namespace_prefix: "techfoundation"
+        - on_image_pull_backoff:
+            fire_delay: 3600 # 1h
+            rate_limit: 3600 # 1h
+            namespace_prefix: "walls"
+        - on_image_pull_backoff:
+            fire_delay: 3600 # 1h
+            rate_limit: 3600 # 1h
+            namespace_prefix: "opis"
+        - on_image_pull_backoff:
+            fire_delay: 3600 # 1h
+            rate_limit: 3600 # 1h
+            namespace_prefix: "reporting"
+        - on_image_pull_backoff:
+            fire_delay: 3600 # 1h
+            rate_limit: 3600 # 1h
+            namespace_prefix: "time"
+      actions:
+        - image_pull_backoff_reporter_scaler: {}
+    - name: "CustomImagePullBackOff2"
+      triggers:
+        - on_image_pull_backoff:
+            fire_delay: 60 # fire only if failing to pull the image for 1min
+            rate_limit: 600 # 1min
+            namespace_prefix: "robusta-test"
+      actions:
+        - image_pull_backoff_reporter_scaler: {}    
+
+  runner:
+    customClusterRoleRules:
+      - apiGroups:
+          - apps
+        resources:
+          - deployments
+          - deployments/scale
+          - replicasets
+          - replicasets/scale
+          - statefulsets
+        verbs:
+          - patch
+

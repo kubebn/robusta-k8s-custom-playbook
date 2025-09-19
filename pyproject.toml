@@ -1,0 +1,16 @@
+[tool.poetry]
+name = "custom_robusta_playbooks"
+version = "0.0.1"
+description = "Custom Robusta Playbooks repo"
+authors = ["Boriss V <boriss.v@world.com>"]
+
+[tool.poetry.dependencies]
+# if your playbook requires additional dependencies, add them here
+#some-dependency = "^1.2.3"
+
+[tool.poetry.dev-dependencies]
+robusta-cli = "^0.14"
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"

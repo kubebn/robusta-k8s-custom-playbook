@@ -1,0 +1,38 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  labels:
+    #prometheus: prometheus-k8s
+    role: alert-rules
+    o11y_tenant: k8s
+  name: robusta-alert-rules
+  namespace: robusta
+spec:
+  groups:
+  - name: Robusta Alerts
+    rules:
+      - alert: Robusta:HighCPUByDPCWindowsNode
+        # expr: |
+        # (sum(irate(windows_cpu_time_total{mode="dpc"}[5m])) by (instance) / sum(windows_cs_logical_processors{}) by (instance)) > 0.3
+        expr: |
+          (label_replace(((sum(irate(windows_cpu_time_total{mode="dpc"}[5m])) by (instance) / sum(windows_cs_logical_processors{}) by (instance))), "node", "$1", "instance", "(.*)") * on(node) group_left(kubernetes_azure_com_os_sku) kube_node_labels{kubernetes_custom_robusta_com_argowf=""}) > 0.3
+        for: 240m
+        labels:
+          severity: critical
+          type: robusta
+        annotations:
+          identifier: "Instance: `{{ "{{" }} $labels.instance }}`"
+          description: 'K8s node high CPU usage, possible faulty node'
+          runbook: 'Drain the node and check if the issue is resolved'
+
+      - alert: Robusta:HighCPUByDPCWindowsNodeArgoWf
+        expr: |
+          (label_replace(((sum(irate(windows_cpu_time_total{mode="dpc"}[5m])) by (instance) / sum(windows_cs_logical_processors{}) by (instance))), "node", "$1", "instance", "(.*)") * on(node) group_left(kubernetes_azure_com_os_sku) kube_node_labels{kubernetes_custom_robusta_com_argowf!=""}) > 0.3
+        for: 240m
+        labels:
+          severity: critical
+          type: robusta
+        annotations:
+          identifier: "Instance: `{{ "{{" }} $labels.instance }}`"
+          description: 'K8s node high CPU usage, possible faulty node (ArgoWf)'
+          runbook: 'Cordon the node and so we can investigate the issue'
